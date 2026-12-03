@@ -48,5 +48,6 @@ export const env = {
   isTest: e.NODE_ENV === 'test',
   // Development-only fallback; production exits above when no secret is set.
   JWT_SECRET: e.JWT_SECRET ?? 'development-only-secret-not-used-in-production',
-  origins: e.CLIENT_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean),
+  // Only scheme + host + port count, so "https://x.github.io/app/" still matches the browser's Origin "https://x.github.io".
+  origins: e.CLIENT_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean).map((s) => { try { return new URL(s).origin; } catch { return s.replace(/\/+$/, ''); } }),
 };
