@@ -18,7 +18,8 @@ export function createApp() {
   app.disable('x-powered-by');
   app.use(helmet({
     contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:'], styleSrc: ["'self'", "'unsafe-inline'"], scriptSrc: ["'self'"], connectSrc: ["'self'"], fontSrc: ["'self'", 'data:'], workerSrc: ["'self'"], frameSrc: ["'self'", 'blob:'], objectSrc: ["'none'"], frameAncestors: ["'none'"], upgradeInsecureRequests: env.isProd && env.APP_URL.startsWith('https') ? [] : null } },
-    crossOriginResourcePolicy: { policy: 'same-site' }, strictTransportSecurity: env.isProd,
+    // A frontend on another site (COOKIE_SAMESITE=none) must still be able to show uploaded images such as the logo.
+    crossOriginResourcePolicy: { policy: env.COOKIE_SAMESITE === 'none' ? 'cross-origin' : 'same-site' }, strictTransportSecurity: env.isProd,
   }));
   // Share-link tokens are kept out of request logs.
   app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url === '/healthz' }, serializers: { req: (req) => ({ id: req.id, method: req.method, url: req.url.replace(/(public\/invoices\/)[^/?]+/, '$1[token]').split('?')[0] }) } }));
