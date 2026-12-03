@@ -10,7 +10,17 @@ import { mailEnabled } from '../services/mail';
 import { notFound } from '../utils/errors';
 import { ok } from '../utils/http';
 
-const cookie = () => ({ httpOnly: true, secure: env.isProd || env.COOKIE_SAMESITE === 'none', sameSite: env.COOKIE_SAMESITE, path: '/api' }) as const;
+/** True when an allowed frontend on another host (e.g. GitHub Pages) made the request. */
+const crossSite = (req: Request) => {
+  const origin = req.get('origin');
+  if (!origin || !env.origins.includes(origin)) return false;
+  try { return new URL(origin).hostname !== req.hostname; } catch { return false; }
+};
+// Browsers only keep a cookie for a frontend on another site with SameSite=None and Secure, so such requests get that.
+const cookie = (req: Request) => {
+  const sameSite = crossSite(req) ? 'none' : env.COOKIE_SAMESITE;
+  return { httpOnly: true, secure: env.isProd || sameSite === 'none', sameSite, path: '/api' } as const;
+};
 
 async function profile(a: any) {
   const [s, staff] = await Promise.all([getSettings(), Staff.findOne({ user: a.id }).select('name code').lean()]);
@@ -29,12 +39,12 @@ export async function login(req: Request, res: Response) {
   const r = await auth.login(email, password, req.ip, req.get('user-agent'));
   const actor = toActor(r.user, r.sessionId, req.ip);
   await audit(actor, { action: 'login', module: 'Users', recordId: actor.id, recordLabel: actor.email });
-  res.cookie(COOKIE, r.token, { ...cookie(), expires: r.expiresAt });
+  res.cookie(COOKIE, r.token, { ...cookie(req), expires: r.expiresAt });
   ok(res, await profile(actor), 'Signed in');
 }
 export async function logout(req: Request, res: Response) {
   await Session.updateOne({ _id: req.user.sessionId }, { revokedAt: new Date() });
-  res.clearCookie(COOKIE, cookie());
+  res.clearCookie(COOKIE, cookie(req));
   ok(res, {}, 'Signed out');
 }
 export const me = async (req: Request, res: Response) => ok(res, await profile(req.user));
