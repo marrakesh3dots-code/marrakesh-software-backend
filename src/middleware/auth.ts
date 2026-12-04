@@ -8,9 +8,22 @@ import { forbidden, unauthorized } from '../utils/errors';
 export const COOKIE = 'mkerp_session';
 const TOUCH_MS = 60_000;
 
-/** Verifies the signed cookie against a live session and an active user on every request. */
+/**
+ * The session token, from the cookie or, for a frontend on another site that cannot use cookies, an
+ * "Authorization: Bearer" header. Images in <img> tags cannot send headers, so GET /files/:id also takes ?t=.
+ */
+function sessionToken(req: Request): string | undefined {
+  const cookie = req.cookies?.[COOKIE];
+  if (cookie) return cookie;
+  const h = req.get('authorization');
+  if (h?.startsWith('Bearer ')) return h.slice(7).trim() || undefined;
+  if (req.method === 'GET' && /^\/files\/[^/]+$/.test(req.path) && typeof req.query.t === 'string') return req.query.t;
+  return undefined;
+}
+
+/** Verifies the signed token against a live session and an active user on every request. */
 export async function authenticate(req: Request, _res: Response, next: NextFunction) {
-  const token = req.cookies?.[COOKIE];
+  const token = sessionToken(req);
   if (!token) throw unauthorized();
   let sid: string;
   try {

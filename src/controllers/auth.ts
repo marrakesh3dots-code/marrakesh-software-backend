@@ -40,7 +40,8 @@ export async function login(req: Request, res: Response) {
   const actor = toActor(r.user, r.sessionId, req.ip);
   await audit(actor, { action: 'login', module: 'Users', recordId: actor.id, recordLabel: actor.email });
   res.cookie(COOKIE, r.token, { ...cookie(req), expires: r.expiresAt });
-  ok(res, await profile(actor), 'Signed in');
+  // A frontend on another site also gets the token, because browsers that block third-party cookies never send the cookie.
+  ok(res, { ...(await profile(actor)), ...(crossSite(req) ? { token: r.token } : {}) }, 'Signed in');
 }
 export async function logout(req: Request, res: Response) {
   await Session.updateOne({ _id: req.user.sessionId }, { revokedAt: new Date() });

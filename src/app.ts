@@ -18,12 +18,12 @@ export function createApp() {
   app.disable('x-powered-by');
   app.use(helmet({
     contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:'], styleSrc: ["'self'", "'unsafe-inline'"], scriptSrc: ["'self'"], connectSrc: ["'self'"], fontSrc: ["'self'", 'data:'], workerSrc: ["'self'"], frameSrc: ["'self'", 'blob:'], objectSrc: ["'none'"], frameAncestors: ["'none'"], upgradeInsecureRequests: env.isProd && env.APP_URL.startsWith('https') ? [] : null } },
-    // A frontend on another site (COOKIE_SAMESITE=none) must still be able to show uploaded images such as the logo.
-    crossOriginResourcePolicy: { policy: env.COOKIE_SAMESITE === 'none' ? 'cross-origin' : 'same-site' }, strictTransportSecurity: env.isProd,
+    // A frontend on another host (e.g. GitHub Pages) must still be able to show uploaded images such as the logo.
+    crossOriginResourcePolicy: { policy: env.COOKIE_SAMESITE === 'none' || env.origins.some((o) => !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) ? 'cross-origin' : 'same-site' }, strictTransportSecurity: env.isProd,
   }));
   // Share-link tokens are kept out of request logs.
   app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url === '/healthz' }, serializers: { req: (req) => ({ id: req.id, method: req.method, url: req.url.replace(/(public\/invoices\/)[^/?]+/, '$1[token]').split('?')[0] }) } }));
-  app.use(cors({ origin: (o, cb) => cb(null, !o || env.origins.includes(o)), credentials: true, allowedHeaders: ['Content-Type', 'X-Requested-With', 'X-Api-Key'], maxAge: 600 }));
+  app.use(cors({ origin: (o, cb) => cb(null, !o || env.origins.includes(o)), credentials: true, allowedHeaders: ['Content-Type', 'X-Requested-With', 'X-Api-Key', 'Authorization'], maxAge: 600 }));
   app.use(compression());
   app.use(express.json({ limit: '300kb' }));
   app.use(cookieParser());
